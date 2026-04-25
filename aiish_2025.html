@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quiz</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Arial, sans-serif; background: #f4f4f4; min-height: 100vh; padding: 20px; }
+  .container { max-width: 720px; margin: 0 auto; }
+  h1 { text-align: center; font-size: 24px; margin-bottom: 6px; color: #222; }
+  .subtitle { text-align: center; font-size: 14px; color: #666; margin-bottom: 20px; }
+
+  /* Timer */
+  .timer-wrap { background: #fff; border-radius: 10px; padding: 14px 18px; margin-bottom: 16px; border: 1px solid #e0e0e0; }
+  .timer-row { display: flex; justify-content: space-between; font-size: 13px; color: #666; margin-bottom: 6px; }
+  #timer-text { font-weight: 600; color: #555; }
+  .bar-bg { height: 8px; background: #eee; border-radius: 4px; overflow: hidden; }
+  .bar-fill { height: 8px; background: #7F77DD; border-radius: 4px; transition: width 1s linear, background 0.5s; }
+
+  /* Question card */
+  .q-card { background: #fff; border-radius: 10px; padding: 20px; margin-bottom: 14px; border: 1px solid #e0e0e0; }
+  .q-num { font-size: 12px; color: #aaa; margin-bottom: 6px; }
+  .q-text { font-size: 15px; font-weight: 600; color: #222; margin-bottom: 14px; line-height: 1.5; }
+  .option-label { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid #e0e0e0; border-radius: 8px; margin-bottom: 8px; cursor: pointer; font-size: 14px; color: #333; transition: background 0.15s; }
+  .option-label:hover { background: #f8f8f8; }
+  .option-label input[type=checkbox] { width: 16px; height: 16px; accent-color: #7F77DD; cursor: pointer; flex-shrink: 0; width: 16px; height: 16px; }
+  .option-label.correct  { background: #EAF3DE; border-color: #639922; color: #3B6D11; }
+  .option-label.wrong    { background: #FCEBEB; border-color: #E24B4A; color: #A32D2D; }
+  .option-label.missed   { background: #FAEEDA; border-color: #BA7517; color: #854F0B; }
+  .feedback { font-size: 13px; margin-top: 10px; padding: 8px 12px; border-radius: 8px; display: none; }
+  .feedback.correct-fb { background: #EAF3DE; color: #3B6D11; }
+  .feedback.wrong-fb   { background: #FCEBEB; color: #A32D2D; }
+
+  /* Submit */
+  .submit-btn { display: block; width: 100%; padding: 14px; border-radius: 10px; border: none; background: #7F77DD; color: #fff; font-size: 16px; font-weight: 600; cursor: pointer; margin-top: 6px; transition: background 0.2s; }
+  .submit-btn:hover { background: #534AB7; }
+  .submit-btn:disabled { background: #bbb; cursor: not-allowed; }
+
+  /* Score card */
+  .score-card { background: #fff; border-radius: 10px; padding: 28px 20px; text-align: center; margin-bottom: 18px; border: 1px solid #e0e0e0; }
+  .score-big { font-size: 48px; font-weight: 700; color: #222; }
+  .score-pct { font-size: 16px; color: #666; margin-top: 4px; }
+  .badge { display: inline-block; font-size: 13px; padding: 5px 16px; border-radius: 20px; margin-top: 10px; font-weight: 600; }
+  .badge-pass { background: #EAF3DE; color: #3B6D11; }
+  .badge-fail { background: #FCEBEB; color: #A32D2D; }
+  .legend { display: flex; justify-content: center; gap: 20px; font-size: 13px; color: #555; margin-top: 16px; flex-wrap: wrap; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+  .retry-btn { display: inline-block; margin-top: 16px; padding: 10px 28px; border-radius: 8px; border: 1px solid #ccc; background: #fff; font-size: 14px; cursor: pointer; color: #333; transition: background 0.15s; }
+  .retry-btn:hover { background: #f4f4f4; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Speech & Language Pathology</h1>
+  <p class="subtitle">100 Questions &nbsp;|&nbsp; Max. Marks: 100 &nbsp;|&nbsp; Time: 90 Minutes &nbsp;|&nbsp; +1 Correct &nbsp;|&nbsp; −0.25 Wrong</p>
+  <div id="quiz-root"></div>
+</div>
+
+<script>
+// ============================================================
+//  EDIT YOUR QUESTIONS AND ANSWER KEY HERE
+//  - q        : Question text
+//  - options  : Array of 4 answer choices
+//  - answer   : Array of correct option INDEX(es) — 0 = first option
+//               Single correct answer  → answer: [ index ]
+//               Multiple correct       → answer: [ index1, index2 ]
+// ============================================================
+const QUESTIONS = [
+  { q: "Which of these brain area regulate vegetative breathing, primarily an automatic function?", options: ["Medulla", "Premotor Area", "Basal Ganglia", "Cerebellum"], answer: [0] },
+  { q: "Which of these muscles control tongue protrusion and retraction?", options: ["Transverse", "Palatoglossus", "Verticalis", "Genioglossus"], answer: [3] },
+  { q: "A circle of lymphoid tissue formed by the adenoids superficially, lingual tonsils inferiorly and palatine tonsils laterally is __________.", options: ["Circle of Wills", "Waldeyer's Ring", "Palatal Aponurosis", "Pharyngeal Plexus"], answer: [1] },
+  { q: "The facial nerve nuclei are located in ______________.", options: ["Medulla", "Midbrain", "Pons", "Thalamus"], answer: [2] },
+  { q: "Which of these is not a Salivary gland?", options: ["Parotid Glands", "Sebaceous glands", "Sublingual glands", "Submandibular gland"], answer: [1] },
+  { q: "Which of the following is NOT a part of the pharyngeal phase of swallowing?", options: ["Back of the tongue makes contact with the Velum", "Bolus reaches the Tonsils", "Epiglottis lowers to seal the Larynx", "Bolus descends into the Pharynx"], answer: [0] },
+  { q: "Taste sensations on the anterior two-thirds of the tongue are the function of __________.", options: ["Sensory Fibres of Cranial Nerve VII", "Motor Fibres of Cranial Nerve VII", "Sensory Fibres of Cranial Nerve IX", "Motor Fibres of Cranial Nerve IX"], answer: [0] },
+  { q: "Which of the following is NOT a component of linguistic aspect of communicative competence?", options: ["Phonological Competence", "Lexical Competence", "Discourse Competence", "Functional Competence"], answer: [3] },
+  { q: "Which of the following represents the relationship between incidence and prevalence?", options: ["Incidence = Prevalence x (Average) Duration", "Prevalence = Incidence x (Average) Duration", "Prevalence = Incidence / (Average) Duration", "Incidence = Prevalence/2"], answer: [1] },
+  { q: "Secondary prevention corresponds to the ___________ stage of a disease or disorder.", options: ["Incubation", "Predisease", "Latent", "Symptomatic"], answer: [2] },
+  { q: "The procedure of simply withholding the consequences that reinforce a behaviour is called _______________.", options: ["Punishment", "Extinction", "Corrective Feedback", "Reversal"], answer: [1] },
+  { q: "The full form of ICF is ______________.", options: ["Indian Classification of Functioning", "International Classification of Functioning, Disability and Health", "International Classification of Functioning", "Indian Classification of Functioning, Disability and Health"], answer: [1] },
+  { q: "The spatial arrangement or relationships between clinician and client(s) within a therapy setting is called _______________.", options: ["Proxemics", "Kinesics", "Probes", "Closure"], answer: [0] },
+  { q: "The Speech and Language Environment component of Speech Language Processing Model has two major divisions as _______________.", options: ["Speech & Language input and Multidimensional Environmental Context", "Anatomy & Processing Components", "Speech & Language product Component", "Speech & Language Processing Component"], answer: [0] },
+  { q: "Genetic factors are __________ type of causes.", options: ["Predisposing", "Precipitating", "Maintaining", "Perpetuating"], answer: [0] },
+  { q: "A cause-effect relation established with reasonable degree of certainty is termed as ___________.", options: ["Establishment", "Experiment", "Effectiveness", "Exploration"], answer: [2] },
+  { q: "Name the effect of the participants\' knowledge of being in an experiment?", options: ["Relative Effect", "Rosenthal Effect", "Experimenter Effect", "Hawthorne Effect"], answer: [3] },
+  { q: "The correlation coefficient is _____________.", options: ["Independent of choice of origin and scale", "Dependent on change of origin and scale", "Dependent on change of origin and Independent of change of scale", "Dependent on change of scale and Independent of change of origin"], answer: [0] },
+  { q: "If the units of the population are divided into more than two classes with respect to an attribute or sub-attribute, the classification is known as _____________.", options: ["Dichotomous", "Quantitative", "Manifold", "Universal"], answer: [2] },
+  { q: "The sum of the squares of deviations of a set of observations is ___________, when deviations are taken from their arithmetic mean.", options: ["Standard Deviation", "Zero", "Unity", "Minimum"], answer: [3] },
+  { q: "A particular type of reduction, such as \'movie\' (for \'moving pictures\'), wherein a longer word is reduced to a single syllable, then -y or -ie is added at the end; is called as _____________.", options: ["Conversion", "Hypocorism", "Acronyms", "Blending"], answer: [1] },
+  { q: "A word whose phonetic shape resembles its referent in some sense (e.g. Buzz, splash, cock-a-doodle-doo) are called as ______________.", options: ["Non-sense word", "Explicator compound word", "Onomatopoeic word", "Syllabic word"], answer: [2] },
+  { q: "The program which converts complete HLL program to machine language is __________.", options: ["Loader", "Interpreter", "Assembler", "Compiler"], answer: [3] },
+  { q: "Nyquist criterion states ____________.", options: ["Ts > T/2", "fs >= 2f", "fs < 2f", "Ts < 1/T"], answer: [1] },
+  { q: "A general reluctance to discuss, to remember, or to think about events that are particularly troubling or threatening is called as ______________.", options: ["Transference", "Counter Transference", "Resistance", "Transduction"], answer: [2] },
+  { q: "In Erikson\'s theory of psychosocial development, the ___________ stage is characterized by industry-vs.-inferiority.", options: ["Second", "Third", "Fourth", "First"], answer: [2] },
+  { q: "The most common variant of primary type of dementia is _______________.", options: ["Lewy Body Dementia", "Fronto-temporal Dementia", "Vascular Dementia", "Alzheimer's Disease"], answer: [3] },
+  { q: "The focal seizure is also known as _______________.", options: ["Grand Mal", "Petit Mal", "Atonic Seizure", "Partial Seizure"], answer: [3] },
+  { q: "Treatment of choice in Juvenile papilloma is _____________.", options: ["Surgical Laser Excision", "Cauterization", "Antibiotics", "Radio Therapy"], answer: [0] },
+  { q: "Clinically cherry red edemitis epiglottis and radiologically thumb sign on the X-ray lateral view of the neck are the characteristic features of _______________.", options: ["Supraglottic Laryngitis", "Vocal Polyp", "Vocal Nodule", "Reinke's Edema"], answer: [0] },
+  { q: "The RLN provides the ___________ supply to the glottis and subglottis.", options: ["Sensory-Motor", "Motor", "Sensory", "Mechanical"], answer: [2] },
+  { q: "Bilateral nodules at the junction of the anterior one-third and posterior two-third create an _______________ glottis chink.", options: ["Hour-glass shaped", "Spindle shaped", "Anterior shaped", "Posterior shaped"], answer: [0] },
+  { q: "When a patient exhibits severe respiratory distress on removal of the endotracheal tube, it might indicate an apparent ____________ vocal fold paralysis.", options: ["Unilateral Adductor", "Unilateral Abductor", "Bilateral Adductor", "Bilateral Abductor"], answer: [3] },
+  { q: "A voice therapy technique that utilizes the traditional behavior modification strategies to address each symptom needing attention is _______________.", options: ["Physiologic", "Symptomatic", "Hygienic", "Psychogenic"], answer: [1] },
+  { q: "Measuring changes in air volume, flow and pressure during phonation involves _________ analysis.", options: ["Acoustic", "Spectral", "Aerodynamic", "Time frequency"], answer: [2] },
+  { q: "The most common thyroplasty procedure used to correct glottis incompetence when the vocal folds fail to meet in the midline as in vocal fold paralysis, vocal fold bowing, sulcus vocalis, abductor spastic dysphonia is ________________.", options: ["Type I", "Type II", "Type III", "Type IV"], answer: [0] },
+  { q: "A harsh, strained-strangulated voice with degrees of breathiness, reduced loudness, audible inhalation and wet hoarseness is typically seen in ____________ dysarthria.", options: ["Flaccid Hypokinetic", "Flaccid-Ataxic", "Flaccid-Spastic", "Flaccid"], answer: [2] },
+  { q: "Gliding from the patient\'s lowest to highest note on the vowel /o/ without voice break promotes ___________ according to vocal function exercise.", options: ["Warm up", "Stretching", "Contraction", "Adductory power"], answer: [1] },
+  { q: "A glottal configuration describes the status of the vocal folds in their most _____________ point in the vibratory cycle.", options: ["Closed", "Open", "Lateral", "Paramedian"], answer: [0] },
+  { q: "\'Why? - Why? uh does everyone... you know uh... tell me ... ask me... to repeat ... uh... just said\'. This is a speech sample of which of the following fluency disorder?", options: ["Dysarthric Stuttering", "Cluttering", "Neurogenic Stuttering", "Developmental Stuttering"], answer: [1] },
+  { q: "Stuttering becomes more severe with successive readings of a passage, which is a strong indicator of ______________ stuttering.", options: ["Psychogenic", "Developmental", "Dysnomic", "Dyspraxic"], answer: [0] },
+  { q: "The primary focus of the ____________ strategy is the reduction and management of fear, avoidance & struggle.", options: ["Stuttering modification", "Fluency modification", "Speech modification", "Self-modification"], answer: [0] },
+  { q: "Locus of control of behaviour scale consists of _________ items, designed to indicate the degree to which a person perceives daily occurrences of stuttering to be a consequence of one\'s own behaviour.", options: ["20", "17", "25", "15"], answer: [1] },
+  { q: "Distal and proximal contributors, exacerbation and resulting overt disruption in speech output are interrelated components of the ____________ model of stuttering.", options: ["Demand Capacities", "Communication-emotional", "Covert-repair Hypothesis", "Two-stage"], answer: [1] },
+  { q: "Decreasing a response such as fear of stuttering by pairing the previously feared stimulus with a positive stimulus is termed as ________.", options: ["Counter Conditioning", "Deconditioning", "Classical Conditioning", "Operant Conditioning"], answer: [0] },
+  { q: "Test of childhood stuttering can be used for children in the age range ______ for in-depth analysis.", options: ["4 - 12 years", "2 - 5 years", "5 - 7 years", "7 - 12 years"], answer: [0] },
+  { q: "The basic speech behaviour of stuttering is termed as ____________ behaviour.", options: ["Core", "Secondary", "Escape", "Avoidance"], answer: [0] },
+  { q: "Stuttered speech is said to contain a higher proportion of __________ disfluencies.", options: ["Across-word", "Within-word", "Across-Sentence", "Within-sentence"], answer: [1] },
+  { q: "[ju] for shoe is an example for ____________.", options: ["Gliding", "Affrication", "Degliding", "Frication"], answer: [0] },
+  { q: "The consonants that serve as the syllable peak is referred to as _____________.", options: ["Syllabics", "Coda", "Onset", "Rhyme"], answer: [0] },
+  { q: "Child says /dᴐdᴐ/ for /dᴐg/ is an example for ______________.", options: ["Doubling", "Migration", "Coalescence", "Canonical Error"], answer: [0] },
+  { q: "Cardinal vowels are also called as ______________.", options: ["3-vowels", "4-vowels", "Anchor Vowels", "Synchrony Vowels"], answer: [2] },
+  { q: "[kɅb] for [tɅb] is an example for ______________.", options: ["Stop replacing glides", "Fricatives replacing stops", "Backing of fricatives", "Backing of stops"], answer: [3] },
+  { q: "Which of the following cluster pairs representation is true, based on difficulty of coarticulation features?", options: ["[sp] > [sk]", "[sp] < [sk]", "[sp] = [sk]", "[sp] > [sk]"], answer: [1] },
+  { q: "What is the percentage of occurrence of error patterns considered in cycles approach?", options: ["> 40%", "< 40%", "> 50%", "< 50%"], answer: [0] },
+  { q: "A child is presented with several sounds simultaneously that address the collapse of several phonemes into one phoneme is an example for _________ approach.", options: ["Complexity", "Maximal opposition", "Minimal Opposition", "Multiple Opposition"], answer: [3] },
+  { q: "A discoordinated walk, where the patient takes uneven steps with both feet wide apart, is commonly observed following a lesion to _____________.", options: ["Basal Ganglia", "Primary Motor Cortex", "Cerebellum", "Thalamus"], answer: [2] },
+  { q: "Which among the following elevates the passive velum and holds it in place against the posterior pharyngeal wall for speech?", options: ["Nasoalveolar Molding Appliance", "Palatal Obturator", "Facial Prosthesis", "Palatal Lift"], answer: [3] },
+  { q: "Von Langenbeck repair is one of the surgical repairs of ____________.", options: ["VPI correction", "Oronasal Fistula Repair", "Lip repair", "Palatal Closure"], answer: [3] },
+  { q: "Protruded premaxilla is seen in cases of ______________.", options: ["Bilateral Cleft of Lip and Palate", "Complete Cleft of Palate only", "Submucous Cleft of Palate", "Incomplete Cleft of Palate only"], answer: [0] },
+  { q: "An \'Nx\' in TNM cancer staging indicates _____________.", options: ["Regional lymph nodes cannot be assessed", "No regional lymph node involvement", "No regional lymph node metastasis", "Bilateral lymph nodes metastasis"], answer: [0] },
+  { q: "Which of the following refers to a very thin bridge of soft tissue across cleft of lip or alveolus?", options: ["Forme Fruste", "Simonart's Band", "Columella", "Submucus Cleft"], answer: [1] },
+  { q: "Individuals with _______________ are not good candidates for surgical or prosthetic intervention.", options: ["Velopharyngeal Insufficiency", "Velopharyngeal Incompetency", "Velopharyngeal Mislearning", "Velopharyngeal Hypotonia"], answer: [2] },
+  { q: "Lip pits are hallmark clinical finding in which of the following syndrome?", options: ["CHARGE Syndrome", "Trisomy 13", "Van der Woude Syndrome", "Pierre Robin Sequence"], answer: [2] },
+  { q: "Most commonly found velopharyngeal closure pattern is ___________.", options: ["Coronal", "Circular", "Circular with Passavant's ridge", "Sagittal"], answer: [0] },
+  { q: "The pharyngoesophageal segment refers to blend all of the following except __________.", options: ["Esophagus", "Cricopharyngeus", "Middle Pharyngeal Constrictor", "Inferior Pharyngeal Constrictor"], answer: [2] },
+  { q: "The tracts which connect the homologous areas of left and right hemisphere are called as __________.", options: ["Commissural Tracts", "Association Tracts", "Projection Tracts", "Pyramidal Tracts"], answer: [0] },
+  { q: "An oral reflex that helps in locating the source of food is __________.", options: ["Sucking Reflex", "Rooting reflex", "Bite Reflex", "Snout Reflex"], answer: [1] },
+  { q: "Poor control of emotional functions is observed in ____________ dysarthria.", options: ["Spastic", "Flaccid", "Ataxic", "Hypokinetic"], answer: [0] },
+  { q: "A form of Dysarthria in which the patient has neck pain and spasms along with near normal speech output and is aware of sensory tricks that could lessen the pain in __________.", options: ["Chorea", "Athetosis", "Ballismus", "Dystonia"], answer: [3] },
+  { q: "The number of muscle fibers that gets innervated by an axon is known as __________ ratio.", options: ["Denervation", "Innervation", "Motor Unit", "Muscle Fiber"], answer: [1] },
+  { q: "Loss of knowledge to use an object or gesture secondary to a damage in the left parietal lobe is called as _________ apraxia.", options: ["Limb", "Constructional", "Ideomotor", "Ideational"], answer: [3] },
+  { q: "One of the objective evaluation methods that help in immediate visualization of aspiration is ___________.", options: ["Flexible Endoscopy", "Nasopharyngoscopy", "Videofluoroscopic Swallowing Study", "Stroboscopy"], answer: [2] },
+  { q: "Compulsive movement involving small muscles of face is known as ___________.", options: ["Tics", "Tremors", "Ballismus", "Chorea"], answer: [0] },
+  { q: "A clinician, while treating a patient to close his jaw, provides feedback as, \'Your jaw is too open\'. The kind of feedback delivered is known as __________.", options: ["Knowledge of Results", "Knowledge of Performance", "Summary Feedback", "Delayed Feedback"], answer: [1] },
+  { q: "Which of the following disorder is NOT a Nonaphasic cognitive-communication disorder?", options: ["Dementia", "Akinetic Mutism", "Alexia with agraphia", "Aprosodia"], answer: [3] },
+  { q: "There are ___________ pairs of cranial nerves involved in speech production.", options: ["Six", "Four", "Eight", "Two"], answer: [0] },
+  { q: "Which of the following feature does not reflect articulatory inaccuracy?", options: ["Prolongation of Phoneme", "Imprecise Consonants", "Distorted Vowels", "Irregular Articulatory Breakdown"], answer: [0] },
+  { q: "The basal ganglia, thalamus, and the cerebellum form complex circuits, comprising the _____________.", options: ["Pyramidal System", "Extrapyramidal System", "Autonomic Nervous System", "Vascular system"], answer: [1] },
+  { q: "An intensive program in which patients with Parkinsonism are guided with daily schedule of maximum effort in phonation and are constantly reminded to think loud is __________.", options: ["SOVTE", "RVT", "VFE", "LSVT"], answer: [3] },
+  { q: "Which of the following represents the condition that is characterized by Peripheral neuropathy that causes acute inflammation of the myelin sheath around axons; also known as \'acute idiopathic polyneuritis\'?", options: ["Down Syndrome", "Guillain-Barre Syndrome", "Parkinsonism", "Multiple Sclerosis"], answer: [1] },
+  { q: "An individual presenting with inherited, progressive disorder that causes neuron degeneration in the cerebellum, brainstem, and spinal cord is diagnosed with ___________.", options: ["Friedreich's Ataxia", "Wilson's Disease", "Charcot Marie Tooth Disease", "Amyotrophic Lateral Sclerosis"], answer: [0] },
+  { q: "Patients with inadequate loudness but adequate articulation who have responded suboptimally to behavioural interventions to improve loudness may benefit from a Phonation Prosthetic device such as ________________.", options: ["Portable Amplification System", "Neck Braces", "Vocal Intensity Controller", "Artificial Larynx"], answer: [0] },
+  { q: "A hyper kinetic movement disorder distinguished by involuntary and brief contractions of part of a muscle, a whole muscle or a group of muscles in the same area of the body is ___________.", options: ["Tic", "Myoclonus", "Essential Tissues", "Chorea"], answer: [1] },
+  { q: "A vascular condition associated with haemorrhage, is a local balloon-like dilation of an artery.", options: ["Thrombosis", "Embolism", "Aneurysm", "Arteriovenous Malformation Bleed"], answer: [2] },
+  { q: "The Brain Pathology that is different from cerebral vascular accidents, space occupying tumours and viral/bacterial encephalopathies is _______________.", options: ["TBI", "Thrombosis", "Embolism", "Haemorrhage"], answer: [0] },
+  { q: "A type of aphasia resulting from vascular insufficiency in the left MCA water-shed regions is ______________.", options: ["Broca's Aphasia", "Transcortical Motor Aphasia", "Transcortical Sensory Aphasia", "Isolation (Mixed Transcortical Aphasia)"], answer: [2] },
+  { q: "Language mixing is seen mostly in ____________________ type of recovery.", options: ["Successive", "Differential", "Parallel", "Blended"], answer: [3] },
+  { q: "Parietal alexia is also called as ___________.", options: ["Frontal Alexia", "Deep Alexia", "Alexia without Agraphia", "Alexia with Agraphia"], answer: [3] },
+  { q: "Sudden onset of cognitive decline, step wise deterioration and focal neurological findings can be seen in ________________.", options: ["Lewy Body Dementia", "Pick's Disease", "Alzheimer's Disease", "Vascular Dementia"], answer: [3] },
+  { q: "An Assessment tool for cognitive decline and is sensitive for differentiating mild and moderate cognitive impairment is ___________.", options: ["Mini Mental Status Examination", "Montreal Cognitive Assessment", "Assessment of Language Related Functional Activities", "Addenbrooke's Cognitive Examination (III)"], answer: [3] },
+  { q: "Rahul, a 4-year-old boy, speaks only a few words and majorly uses gestures and pointing instead of speaking. Unable to communicate, on frustration he fusses and cries. No history of prior language treatment. The first goal under speech language skills would focus on the production of a set of _____________.", options: ["Phrases", "Basic Sentences", "Functional Words", "Complex Sentences"], answer: [2] },
+  { q: "A technique that helps teach elaborated language productions to children who independently initiate a communication interaction with an adult is called ___________.", options: ["Mand-Model", "Delay", "Incidental Teaching", "Expansion"], answer: [2] },
+  { q: "For older students who speak in longer utterances (+4 word/utterance), ___________ method is used for finding the utterance length.", options: ["Type Token Ratio", "Number of Different Words", "Mean Length of Utterance", "T-Unit Analysis"], answer: [3] },
+  { q: "A child with ASD engages in solitary play and does not typically make eye contact for verbal or non-verbal requests. To aim at improving both quality and quantity of interactions which of the following method would be more appropriate to use both in the clinical as well as home set-up?", options: ["ABA", "DTT", "SCERTS", "LEAPS"], answer: [2] },
+  { q: "Which of the following theories of language acquisition emphasizes majorly on language structure?", options: ["Nativist", "Interactionist", "Behavioral", "Pragmatic"], answer: [0] },
+  { q: "The type of generalization which emphasizes on production of novel responses similar to those that are trained is called as ____________ generalization.", options: ["Stimulus", "Response", "Setting", "Conversational Partner"], answer: [1] },
+  { q: "A child realises that an object exists even when he/she cannot see it. This is an example for ___________.", options: ["Symbolic play", "Object Constancy", "Means-end", "Object Permanence"], answer: [3] },
+  { q: "Conversational Recast Training facilitates ___________ in children with Specific Language Impairment.", options: ["Phonological Awareness", "Vocabulary Development", "Grammatical Development", "Pragmatic Development"], answer: [2] },
+  { q: "Name the functional unit of verbal behavior caused by the speaker\'s own prior speech?", options: ["Intraverbal", "Tact", "Echoic", "Autoclitic"], answer: [0] }
+];
+
+// ============================================================
+//  SETTINGS
+//  TIME_LIMIT : total seconds for the entire quiz
+//  PASS_SCORE : minimum percentage (0–100) to pass
+// ============================================================
+const TIME_LIMIT = 5400;  // seconds  (90 minutes for 100 questions)
+const PASS_SCORE = 80;    // percent
+
+// ============================================================
+//  DO NOT EDIT BELOW THIS LINE
+// ============================================================
+let timer, timeLeft, submitted;
+let userAnswers;
+
+function startQuiz() {
+  submitted = false;
+  timeLeft = TIME_LIMIT;
+  userAnswers = QUESTIONS.map(() => new Set());
+  render();
+  clearInterval(timer);
+  timer = setInterval(() => {
+    timeLeft--;
+    updateTimer();
+    if (timeLeft <= 0) { clearInterval(timer); submitQuiz(); }
+  }, 1000);
+}
+
+function fmt(s) {
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+
+function render() {
+  const root = document.getElementById('quiz-root');
+  root.innerHTML = `
+    <div class="timer-wrap">
+      <div class="timer-row"><span>Time remaining</span><span id="timer-text">${fmt(timeLeft)}</span></div>
+      <div class="bar-bg"><div class="bar-fill" id="bar" style="width:100%"></div></div>
+    </div>
+    ${QUESTIONS.map((q, qi) => `
+      <div class="q-card" id="qcard-${qi}">
+        <div class="q-num">Question ${qi + 1} of ${QUESTIONS.length}</div>
+        <div class="q-text">${q.q}</div>
+        ${q.options.map((opt, oi) => `
+          <label class="option-label" id="lbl-${qi}-${oi}">
+            <input type="radio" name="q${qi}" id="cb-${qi}-${oi}" onchange="toggle(${qi},${oi})">
+            ${opt}
+          </label>
+        `).join('')}
+        <div class="feedback" id="fb-${qi}"></div>
+      </div>
+    `).join('')}
+    <button class="submit-btn" id="submit-btn" onclick="submitQuiz()">Submit Answers</button>
+  `;
+}
+
+function updateTimer() {
+  const bar = document.getElementById('bar');
+  const txt = document.getElementById('timer-text');
+  if (!bar || !txt) return;
+  const pct = (timeLeft / TIME_LIMIT) * 100;
+  bar.style.width = pct + '%';
+  bar.style.background = pct > 40 ? '#7F77DD' : pct > 15 ? '#EF9F27' : '#E24B4A';
+  txt.textContent = fmt(timeLeft);
+  txt.style.color = pct > 40 ? '#555' : pct > 15 ? '#854F0B' : '#A32D2D';
+}
+
+function toggle(qi, oi) {
+  if (submitted) return;
+  userAnswers[qi].clear();
+  userAnswers[qi].add(oi);
+}
+
+function submitQuiz() {
+  if (submitted) return;
+  submitted = true;
+  clearInterval(timer);
+  document.getElementById('submit-btn').disabled = true;
+
+  const MARKS_CORRECT   =  1;
+  const MARKS_INCORRECT = -0.25;
+  const MAX_MARKS = QUESTIONS.length * MARKS_CORRECT;
+
+  let totalMarks = 0;
+  let correctCount = 0;
+  let incorrectCount = 0;
+  let skippedCount = 0;
+
+  QUESTIONS.forEach((q, qi) => {
+    const ua = userAnswers[qi];
+    const correct = new Set(q.answer);
+    const attempted = ua.size > 0;
+    const isCorrect = ua.size === correct.size && [...ua].every(v => correct.has(v));
+
+    let qMark = 0;
+    if (!attempted) {
+      skippedCount++;
+      qMark = 0;
+    } else if (isCorrect) {
+      correctCount++;
+      qMark = MARKS_CORRECT;
+      totalMarks += MARKS_CORRECT;
+    } else {
+      incorrectCount++;
+      qMark = MARKS_INCORRECT;
+      totalMarks += MARKS_INCORRECT;
+    }
+
+    q.options.forEach((_, oi) => {
+      const lbl = document.getElementById(`lbl-${qi}-${oi}`);
+      const cb  = document.getElementById(`cb-${qi}-${oi}`);
+      if (!lbl || !cb) return;
+      cb.disabled = true;
+      if (correct.has(oi) && ua.has(oi))       lbl.className = 'option-label correct';
+      else if (!correct.has(oi) && ua.has(oi)) lbl.className = 'option-label wrong';
+      else if (correct.has(oi) && !ua.has(oi)) lbl.className = 'option-label missed';
+    });
+
+    const fb = document.getElementById(`fb-${qi}`);
+    if (fb) {
+      fb.style.display = 'block';
+      if (!attempted) {
+        fb.className = 'feedback wrong-fb';
+        fb.textContent = '— Not attempted.  Correct answer: ' + q.answer.map(i => q.options[i]).join(', ');
+      } else if (isCorrect) {
+        fb.className = 'feedback correct-fb';
+        fb.textContent = '✓ Correct!  +1 mark';
+      } else {
+        fb.className = 'feedback wrong-fb';
+        fb.textContent = '✗ Incorrect. −0.25 mark.  Correct answer: ' + q.answer.map(i => q.options[i]).join(', ');
+      }
+    }
+  });
+
+  const finalMarks = Math.max(0, totalMarks);
+  const pct  = Math.round((finalMarks / MAX_MARKS) * 100);
+  const pass = pct >= PASS_SCORE;
+
+  const scoreEl = document.createElement('div');
+  scoreEl.className = 'score-card';
+  scoreEl.innerHTML = `
+    <div class="score-big">${finalMarks.toFixed(2)} <span style="font-size:22px;color:#aaa;">/ ${MAX_MARKS}</span></div>
+    <div class="score-pct">Total marks (negative marking applied)</div>
+    <span class="badge ${pass ? 'badge-pass' : 'badge-fail'}">${pass ? '✓ Passed' : '✗ Failed'}</span>
+    <div style="display:flex;justify-content:center;gap:24px;margin-top:18px;flex-wrap:wrap;">
+      <div style="text-align:center;">
+        <div style="font-size:22px;font-weight:700;color:#3B6D11;">${correctCount}</div>
+        <div style="font-size:12px;color:#666;">Correct (+1 each)</div>
+      </div>
+      <div style="text-align:center;">
+        <div style="font-size:22px;font-weight:700;color:#A32D2D;">${incorrectCount}</div>
+        <div style="font-size:12px;color:#666;">Incorrect (−0.25 each)</div>
+      </div>
+      <div style="text-align:center;">
+        <div style="font-size:22px;font-weight:700;color:#888;">${skippedCount}</div>
+        <div style="font-size:12px;color:#666;">Skipped (0)</div>
+      </div>
+    </div>
+    <div class="legend" style="margin-top:18px;">
+      <span><span class="dot" style="background:#639922"></span>Correct</span>
+      <span><span class="dot" style="background:#E24B4A"></span>Wrong selection</span>
+      <span><span class="dot" style="background:#BA7517"></span>Missed answer</span>
+    </div>
+    <br>
+    <button class="retry-btn" onclick="startQuiz()">↺ Try Again</button>
+  `;
+  document.getElementById('quiz-root').prepend(scoreEl);
+  scoreEl.scrollIntoView({ behavior: 'smooth' });
+}
+
+startQuiz();
+</script>
+</body>
+</html>
